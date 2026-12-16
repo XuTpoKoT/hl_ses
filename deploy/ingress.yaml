@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hl-ses-go
+  namespace: hl-ses
+  labels:
+    app.kubernetes.io/name: hl-ses-go
+    app.kubernetes.io/part-of: hl-ses
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "5"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: hl-ses.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hl-ses-go
+                port:
+                  number: 80

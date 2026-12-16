@@ -1,0 +1,98 @@
+# Values for prometheus-community/prometheus chart.
+# Installs Prometheus + Alertmanager (subchart) with in-memory storage for Minikube.
+alertmanager:
+  enabled: true
+  persistence:
+    enabled: false
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: default
+      group_by: ["alertname"]
+      group_wait: 10s
+      group_interval: 30s
+      repeat_interval: 1h
+    receivers:
+      - name: default
+
+server:
+  persistentVolume:
+    enabled: false
+  service:
+    type: ClusterIP
+    servicePort: 80
+  retention: 6h
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  global:
+    scrape_interval: 5s
+    scrape_timeout: 3s
+    evaluation_interval: 5s
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: hl-ses-analytics
+        rules:
+          - alert: HighAnomalyRate
+            expr: sum(rate(hl_anomalies_total[1m])) * 60 > 5
+            for: 30s
+            labels:
+              severity: warning
+            annotations:
+              summary: "Высокая интенсивность аномалий (> 5/мин)"
+              description: "Сервис hl-ses-go детектирует {{ $value | printf \"%.1f\" }} аномалий в минуту (порог 5/мин)."
+
+          - alert: HighRequestLatencyP95
+            expr: histogram_quantile(0.95, sum by (le) (rate(hl_request_duration_seconds_bucket[1m]))) > 0.05
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "p95 latency выше 50 мс"
+              description: "p95 задержки HTTP-запросов составляет {{ $value | printf \"%.3f\" }} с (цель < 0.05 с)."
+
+          - alert: LowPredictionAccuracy
+            expr: (hl_prediction_accuracy < 0.70) and (hl_predictions_total > 100)
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Точность прогноза ниже 70%"
+              description: "Точность rolling-average прогноза = {{ $value | printf \"%.2f\" }} (цель > 0.70)."
+
+kube-state-metrics:
+  enabled: true
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+prometheus-node-exporter:
+  enabled: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+
+prometheus-pushgateway:
+  enabled: false

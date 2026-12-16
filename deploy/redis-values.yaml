@@ -1,0 +1,38 @@
+# Values for the Bitnami Redis Helm chart (architecture: standalone).
+# Chart is installed from OCI: oci://registry-1.docker.io/bitnamicharts/redis
+architecture: standalone
+
+auth:
+  enabled: false
+
+image:
+  registry: registry-1.docker.io
+  repository: bitnamilegacy/redis
+  tag: 7.4.3-debian-12-r0
+  pullPolicy: IfNotPresent
+
+# Redis tuning: in-memory cache only, LRU eviction policy.
+commonConfiguration: |-
+  save ""
+  appendonly no
+  maxmemory 128mb
+  maxmemory-policy allkeys-lru
+  maxmemory-samples 5
+
+master:
+  persistence:
+    enabled: false
+  resourcesPreset: none
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 300m
+      memory: 192Mi
+  configuration: |-
+    tcp-keepalive 60
+    lazyfree-lazy-eviction yes
+
+metrics:
+  enabled: false

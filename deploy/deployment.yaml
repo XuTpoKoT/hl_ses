@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hl-ses-go
+  namespace: hl-ses
+  labels:
+    app.kubernetes.io/name: hl-ses-go
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: hl-ses
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hl-ses-go
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hl-ses-go
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: hl-ses
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: hl-ses-go:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: pprof
+              containerPort: 6060
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8080"
+            - name: PPROF_ADDR
+              value: ":6060"
+            - name: REDIS_ADDR
+              value: "redis-master:6379"
+            - name: REDIS_DB
+              value: "0"
+            - name: CACHE_TTL_MS
+              value: "30000"
+            - name: WINDOW_SIZE
+              value: "50"
+            - name: Z_THRESHOLD
+              value: "2.0"
+            - name: MIN_SAMPLES
+              value: "20"
+            - name: ACCURACY_TOLERANCE
+              value: "0.10"
+            - name: SHARDS
+              value: "4"
+            - name: LOG_LEVEL
+              value: "info"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

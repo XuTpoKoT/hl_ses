@@ -1,0 +1,59 @@
+# Optional in-cluster load generator: runs Locust against the hl-ses-go Service
+# so kube-proxy distributes traffic across all replicas (fair HPA test).
+# Locustfile is injected by scripts/run-locust-job.sh via ConfigMap "locustfile".
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: locust
+  namespace: hl-ses
+  labels:
+    app.kubernetes.io/name: locust
+    app.kubernetes.io/part-of: hl-ses
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: locust
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: locust
+          image: locustio/locust:2.48.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - -f
+            - /mnt/locust/locustfile.py
+            - --host
+            - http://hl-ses-go
+            - --headless
+            - -u
+            - "500"
+            - -r
+            - "50"
+            - -t
+            - "5m"
+            - --csv
+            - /tmp/locust-results
+          env:
+            - name: LOCUST_MODE
+              value: "mixed"
+            - name: ANOMALY_RATE
+              value: "0.01"
+            - name: LOCUST_PACE
+              value: "1.0"
+          resources:
+            requests:
+              cpu: 300m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: locustfile
+              mountPath: /mnt/locust
+              readOnly: true
+      volumes:
+        - name: locustfile
+          configMap:
+            name: locustfile
